@@ -86,19 +86,15 @@ def aggregate_matrix(
     """
     tqdm = load_tqdm(use_tqdm)
     agg = agg.split("/")[-1]
-    matrix = csr_array(matrix)
     # if agg.startswith("sum"):
     #     out_dtype = np.float32
     # else:
     #     out_dtype = np.int32
     data, row, col = [], [], []
     for i, window in tqdm(enumerate(windows.iter_rows(named=True)), total=len(windows)):
-        min_index = window["min_index"]
         max_index = window["max_index"]
-        subset_matrix = matrix[min_index : max_index + 1, :]
         agg_matrix = sparse_aggregate(subset_matrix, agg)
         if isinstance(agg_matrix, np.ndarray):
-            nozero_ind = np.nonzero(agg_matrix)[0]
             col.append(nozero_ind)
             data.append(agg_matrix[nozero_ind])
             row.append(np.repeat(np.array(i, dtype=np.int32), len(nozero_ind)))
@@ -115,10 +111,6 @@ def aggregate_matrix(
         row = row.astype(get_min_dtype(row), copy=False)
         col = col.astype(get_min_dtype(col), copy=False)
         data = data.astype(get_min_dtype(data), copy=False)
-    out_matrix = csr_array(
-        (data, (row, col)),
-        shape=(windows.shape[0], num_features),
-    )
     return out_matrix
 
 
