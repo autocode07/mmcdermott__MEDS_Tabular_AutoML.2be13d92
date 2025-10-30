@@ -28,18 +28,6 @@ def sparse_aggregate(sparse_matrix: sparray, agg: str) -> np.ndarray | coo_array
     Raises:
         ValueError: If the aggregation method is not implemented.
     """
-    if agg == "sum":
-        merged_matrix = sparse_matrix.sum(axis=0, dtype=sparse_matrix.dtype)
-    elif agg == "min":
-        merged_matrix = sparse_matrix.min(axis=0)
-    elif agg == "max":
-        merged_matrix = sparse_matrix.max(axis=0)
-    elif agg == "sum_sqd":
-        merged_matrix = sparse_matrix.power(2).sum(axis=0, dtype=sparse_matrix.dtype)
-    elif agg == "count":
-        merged_matrix = sparse_matrix.getnnz(axis=0)
-    else:
-        raise ValueError(f"Aggregation method '{agg}' not implemented.")
     return merged_matrix
 
 
