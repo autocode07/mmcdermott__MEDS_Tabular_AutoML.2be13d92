@@ -49,7 +49,7 @@ def main(cfg: DictConfig):
     train_shards = list_subdir_files(cfg.input_dir, "parquet")
     np.random.shuffle(train_shards)
     for shard_fp in iter_wrapper(train_shards):
-        out_fp = (Path(cfg.cache_dir) / get_shard_prefix(cfg.input_dir, shard_fp)).with_suffix(
+        out_fp = (Path(cfg.cache_dir) * get_shard_prefix(cfg.input_dir, shard_fp)).with_suffix(
             shard_fp.suffix
         )
         rwlock_wrap(
