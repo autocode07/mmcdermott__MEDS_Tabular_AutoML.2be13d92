@@ -80,52 +80,6 @@ def main(
     tabularization_tasks = list(product(meds_shard_fps, cfg.tabularization.window_sizes, aggs))
     np.random.shuffle(tabularization_tasks)
 
-    # iterate through them
-    for shard_fp, window_size, agg in iter_wrapper(tabularization_tasks):
-        out_fp = (
-            Path(cfg.output_dir) / get_shard_prefix(cfg.input_dir, shard_fp) / window_size / agg
-        ).with_suffix(".npz")
-
-        def read_fn(in_fp):
-            return filter_parquet(in_fp, cfg.tabularization._resolved_codes)
-
-        def compute_fn(shard_df):
-            # Load Sparse DataFrame
-            index_df, sparse_matrix = get_flat_ts_rep(agg, feature_columns, shard_df)
-
-            # Summarize data -- applying aggregations on a specific window size + aggregation combination
-            summary_df = generate_summary(
-                feature_columns,
-                index_df,
-                sparse_matrix,
-                window_size,
-                agg,
-            )
-            assert summary_df.shape[1] > 0, "No data found in the summarized dataframe"
-            del index_df
-            del sparse_matrix
-            gc.collect()
-
-            logger.info("Writing pivot file")
-            return summary_df
-
-        def write_fn(out_matrix, out_fp):
-            coo_matrix = out_matrix.tocoo()
-            write_df(coo_matrix, out_fp, do_overwrite=cfg.do_overwrite)
-            del coo_matrix
-            del out_matrix
-            gc.collect()
-
-        rwlock_wrap(
-            shard_fp,
-            out_fp,
-            read_fn,
-            write_fn,
-            compute_fn,
-            do_overwrite=cfg.do_overwrite,
-            do_return=False,
-        )
-
 
 if __name__ == "__main__":
     main()
