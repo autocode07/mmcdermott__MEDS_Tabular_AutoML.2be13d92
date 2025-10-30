@@ -42,6 +42,34 @@ if not config_yaml.is_file():
 def main(
     cfg: DictConfig,
 ):
+
+    in_fp = Path(cfg.input_code_metadata_fp)
+
+    def write_fn(data, out_fp):
+        data.write_parquet(out_fp)
+    if not cfg.loguru_init:
+        hydra_loguru_init()
+
+    # Step 1: Cache the filtered features that will be used in the tabularization process and modeling
+    # import pdb; pdb.set_trace()
+    def read_fn(_):
+        return _
+    rwlock_wrap(
+        in_fp,
+        out_fp,
+        read_fn,
+        write_fn,
+        compute_fn,
+        do_overwrite=cfg.do_overwrite,
+        do_return=False,
+    )
+    np.random.shuffle(tabularization_tasks)
+    feature_columns = get_feature_columns(cfg.tabularization.filtered_code_metadata_fp)
+    iter_wrapper = load_tqdm(cfg.tqdm)
+
+    # Step 2: Produce static data representation
+    meds_shard_fps = list_subdir_files(cfg.input_dir, "parquet")
+    out_fp = Path(cfg.tabularization.filtered_code_metadata_fp)
     """Writes a flat (historically summarized) representation of the dataset to disk.
 
     This file caches a set of files useful for building flat representations of the dataset to disk,
@@ -81,52 +109,7 @@ def main(
 
     .. _link: https://pola-rs.github.io/polars/py-polars/html/reference/dataframe/api/polars.DataFrame.groupby_rolling.html # noqa: E501
     """
-    iter_wrapper = load_tqdm(cfg.tqdm)
-    if not cfg.loguru_init:
-        hydra_loguru_init()
-
-    # Step 1: Cache the filtered features that will be used in the tabularization process and modeling
-    # import pdb; pdb.set_trace()
-    def read_fn(_):
-        return _
-
-    def compute_fn(_):
-        filtered_feature_columns = filter_to_codes(
-            cfg.tabularization.allowed_codes,
-            cfg.tabularization.min_code_inclusion_frequency,
-            cfg.input_code_metadata_fp,
-        )
-        feature_freqs = get_feature_freqs(cfg.input_code_metadata_fp)
-        filtered_feature_columns_set = set(filtered_feature_columns)
-        filtered_feature_freqs = {
-            code: count for code, count in feature_freqs.items() if code in filtered_feature_columns_set
-        }
-        return convert_to_df(filtered_feature_freqs)
-
-    def write_fn(data, out_fp):
-        data.write_parquet(out_fp)
-
-    in_fp = Path(cfg.input_code_metadata_fp)
-    out_fp = Path(cfg.tabularization.filtered_code_metadata_fp)
-    rwlock_wrap(
-        in_fp,
-        out_fp,
-        read_fn,
-        write_fn,
-        compute_fn,
-        do_overwrite=cfg.do_overwrite,
-        do_return=False,
-    )
-
-    # Step 2: Produce static data representation
-    meds_shard_fps = list_subdir_files(cfg.input_dir, "parquet")
-    feature_columns = get_feature_columns(cfg.tabularization.filtered_code_metadata_fp)
-
-    # shuffle tasks
-    aggs = cfg.tabularization.aggs
-    static_aggs = [agg for agg in aggs if agg in [STATIC_CODE_AGGREGATION, STATIC_VALUE_AGGREGATION]]
     tabularization_tasks = list(product(meds_shard_fps, static_aggs))
-    np.random.shuffle(tabularization_tasks)
     for shard_fp, agg in iter_wrapper(tabularization_tasks):
         out_fp = (
             Path(cfg.output_dir) / get_shard_prefix(cfg.input_dir, shard_fp) / "none" / agg
@@ -156,6 +139,23 @@ def main(
             do_overwrite=cfg.do_overwrite,
             do_return=False,
         )
+
+    # shuffle tasks
+    aggs = cfg.tabularization.aggs
+    static_aggs = [agg for agg in aggs if agg in [STATIC_CODE_AGGREGATION, STATIC_VALUE_AGGREGATION]]
+
+    def compute_fn(_):
+        filtered_feature_columns = filter_to_codes(
+            cfg.tabularization.allowed_codes,
+            cfg.tabularization.min_code_inclusion_frequency,
+            cfg.input_code_metadata_fp,
+        )
+        feature_freqs = get_feature_freqs(cfg.input_code_metadata_fp)
+        filtered_feature_columns_set = set(filtered_feature_columns)
+        filtered_feature_freqs = {
+            code: count for code, count in feature_freqs.items() if code in filtered_feature_columns_set
+        }
+        return convert_to_df(filtered_feature_freqs)
 
 
 if __name__ == "__main__":
