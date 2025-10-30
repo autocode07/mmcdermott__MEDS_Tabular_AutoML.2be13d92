@@ -112,56 +112,6 @@ def summarize_static_measurements(
     Returns:
         A LazyFrame containing summarized data pivoted by 'patient_id' for each static feature.
     """
-    if agg == STATIC_VALUE_AGGREGATION:
-        static_features = get_feature_names(agg=agg, feature_columns=feature_columns)
-        # Handling 'first' static values
-        static_first_codes = [parse_static_feature_column(c)[0] for c in static_features]
-        code_subset = df.filter(pl.col("code").is_in(static_first_codes))
-        first_code_subset = code_subset.group_by(pl.col("patient_id")).first().collect()
-        static_value_pivot_df = first_code_subset.pivot(
-            index=["patient_id"], columns=["code"], values=["numerical_value"], aggregate_function=None
-        )
-        # rename code to feature name
-        remap_cols = {
-            input_name: output_name
-            for input_name, output_name in zip(static_first_codes, static_features)
-            if input_name in static_value_pivot_df.columns
-        }
-        static_value_pivot_df = static_value_pivot_df.select(
-            *["patient_id"], *[pl.col(k).alias(v).cast(pl.Boolean) for k, v in remap_cols.items()]
-        ).sort(by="patient_id")
-        # pivot can be faster: https://stackoverflow.com/questions/73522017/replacing-a-pivot-with-a-lazy-groupby-operation # noqa: E501
-        # TODO: consider casting with .cast(pl.Float32))
-        return static_value_pivot_df
-    elif agg == STATIC_CODE_AGGREGATION:
-        static_features = get_feature_names(agg=agg, feature_columns=feature_columns)
-        # Handling 'present' static indicators
-        static_present_codes = [parse_static_feature_column(c)[0] for c in static_features]
-        static_present_pivot_df = (
-            df.select(*["patient_id", "code"])
-            .filter(pl.col("code").is_in(static_present_codes))
-            .with_columns(pl.lit(True).alias("__indicator"))
-            .collect()
-            .pivot(
-                index=["patient_id"],
-                columns=["code"],
-                values="__indicator",
-                aggregate_function=None,
-            )
-            .sort(by="patient_id")
-        )
-        remap_cols = {
-            input_name: output_name
-            for input_name, output_name in zip(static_present_codes, static_features)
-            if input_name in static_present_pivot_df.columns
-        }
-        # rename columns to final feature names
-        static_present_pivot_df = static_present_pivot_df.select(
-            *["patient_id"], *[pl.col(k).alias(v).cast(pl.Boolean) for k, v in remap_cols.items()]
-        )
-        return static_present_pivot_df
-    else:
-        raise ValueError(f"Invalid aggregation type: {agg}")
 
 
 def get_flat_static_rep(
