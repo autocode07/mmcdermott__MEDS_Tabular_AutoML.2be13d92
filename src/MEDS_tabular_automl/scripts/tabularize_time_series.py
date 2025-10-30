@@ -110,11 +110,12 @@ def main(
             return summary_df
 
         def write_fn(out_matrix, out_fp):
-            coo_matrix = out_matrix.tocoo()
-            write_df(coo_matrix, out_fp, do_overwrite=cfg.do_overwrite)
-            del coo_matrix
-            del out_matrix
-            gc.collect()
+            """TODO: Implement this function"""
+            # Convert the input Polars DataFrame to a NumPy array.
+            np_array = out_matrix.to_numpy()
+            # Save the NumPy array to a compressed .npz file.
+            # We assign it a key 'arr' to make it easy to load later.
+            np.savez_compressed(out_fp, arr=np_array)
 
         rwlock_wrap(
             shard_fp,
