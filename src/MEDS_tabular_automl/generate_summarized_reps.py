@@ -54,7 +54,7 @@ def get_rolling_window_indicies(index_df: pl.LazyFrame, window_size: str) -> pl.
         A LazyFrame with columns 'min_index' and 'max_index' representing the range of each window.
     """
     if window_size == "full":
-        timedelta = pd.Timedelta(150 * 52, unit="W")  # just use 150 years as time delta
+        pass
     else:
         timedelta = pd.Timedelta(window_size)
     return (
