@@ -321,7 +321,7 @@ def get_unique_time_events_df(events_df: pl.LazyFrame) -> pl.LazyFrame:
     return events_df
 
 
-def get_feature_names(agg: str, feature_columns: list[str]) -> str:
+def get_feature_names(agg: str, feature_columns: list[str]) -> list[str]:
     """Extracts feature column names based on aggregation type from a list of column names.
 
     Args:
@@ -334,14 +334,19 @@ def get_feature_names(agg: str, feature_columns: list[str]) -> str:
     Raises:
         ValueError: If the aggregation type is unknown or unsupported.
     """
+    # If the aggregation is a special static type, filter for columns that end with it.
     if agg in [STATIC_CODE_AGGREGATION, STATIC_VALUE_AGGREGATION]:
         return [c for c in feature_columns if c.endswith(agg)]
-    elif agg in CODE_AGGREGATIONS:
-        return [c for c in feature_columns if c.endswith("/code")]
-    elif agg in VALUE_AGGREGATIONS:
-        return [c for c in feature_columns if c.endswith("/value")]
-    else:
-        raise ValueError(f"Unknown aggregation type {agg}")
+
+    # For all other aggregation types, which are simple suffixes (e.g., "sum", "count"),
+    # we filter columns whose name ends with the aggregation string.
+    # This covers both "code" and "value" aggregations.
+    # We first check if the aggregation is one of the known types to provide a good error message.
+    known_aggregations = [a.split("/")[-1] for a in CODE_AGGREGATIONS + VALUE_AGGREGATIONS]
+    if agg not in known_aggregations:
+        raise ValueError(f"Unknown aggregation type: {agg}")
+
+    return [c for c in feature_columns if c.split("/")[-1] == agg]
 
 
 def get_feature_indices(agg: str, feature_columns: list[str]) -> list[int]:
