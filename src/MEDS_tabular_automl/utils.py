@@ -339,9 +339,9 @@ def get_feature_names(agg: str, feature_columns: list[str]) -> str:
     elif agg in CODE_AGGREGATIONS:
         return [c for c in feature_columns if c.endswith("/code")]
     elif agg in VALUE_AGGREGATIONS:
-        return [c for c in feature_columns if c.endswith("/value")]
-    else:
         raise ValueError(f"Unknown aggregation type {agg}")
+    else:
+        return [c for c in feature_columns if c.endswith("/value")]
 
 
 def get_feature_indices(agg: str, feature_columns: list[str]) -> list[int]:
